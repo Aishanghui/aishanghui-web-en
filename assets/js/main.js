@@ -11,8 +11,13 @@ var SITE_CONFIG = {
   email: "19325116173@163.com",
   phone: "+86 193 2511 6173",
   payment: {
-    wechatQr: "assets/img/pay/wechat.jpg",      // 微信收款码图片 URL
-    alipayQr: "assets/img/pay/alipay.jpg"       // 支付宝收款码图片 URL
+    paypalNote: "PayPal: 19325116173@163.com (Visa / Mastercard / Amex)",
+    paypalLink: "https://www.paypal.com/myaccount/transfer/send",
+    cardNote: "Visa / Mastercard / American Express / JCB",
+    bankName: "China Merchants Bank (招商银行)",
+    bankCard: "6214833341920117",
+    bankHolder: "Zhao Chaofan (赵超凡)",
+    wireNote: "CMBCCNBS"
   }
 };
 
@@ -607,64 +612,6 @@ function buildProductListCard(shown, cat, idx, itemIdx) {
   return card;
 }
 
-function strHash(s) {
-  s = String(s || "");
-  var h = 5381;
-  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
-  return h;
-}
-var TTK_PALETTES = [
-  ["#f472b6", "#fb7185"], ["#38bdf8", "#6366f1"], ["#34d399", "#0ea5e9"],
-  ["#fbbf24", "#f97316"], ["#a78bfa", "#ec4899"], ["#22d3ee", "#3b82f6"],
-  ["#fb7185", "#f43f5e"], ["#4ade80", "#16a34a"], ["#f97316", "#e11d48"]
-];
-function ttkImage(shown, cat) {
-  if (shown.images && shown.images.length) return String(shown.images[0]);
-  var icon = (cat && cat.icon) || "🛍️";
-  var seed = strHash(shown.name || icon);
-  var pal = TTK_PALETTES[seed % TTK_PALETTES.length];
-  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">' +
-    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
-    '<stop offset="0" stop-color="' + pal[0] + '"/><stop offset="1" stop-color="' + pal[1] + '"/>' +
-    '</linearGradient></defs>' +
-    '<rect width="400" height="400" fill="url(#g)"/>' +
-    '<text x="200" y="218" font-size="150" text-anchor="middle">' + icon + '</text>' +
-    '<text x="200" y="382" font-size="30" font-family="sans-serif" font-weight="700" fill="rgba(255,255,255,0.85)" text-anchor="middle">AiShangHui</text>' +
-    '</svg>';
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-}
-function ttkMeta(shown) {
-  var h = strHash(shown.name);
-  return { sold: 100 + (h % 9800), rating: (4.5 + (h % 5) / 10).toFixed(1), hot: (h % 4) === 0 };
-}
-function buildTtkCard(catIdx, itemIdx, it, ov, cat) {
-  var L = productLabels();
-  var shown = productShown(it, ov || {});
-  var meta = ttkMeta(shown);
-  var card = el("div", { class: "ttk-card" });
-  var media = el("div", { class: "ttk-media" });
-  media.appendChild(el("img", { class: "ttk-img", src: ttkImage(shown, cat), alt: shown.name, loading: "lazy" }));
-  if (meta.hot) media.appendChild(el("span", { class: "ttk-badge-hot" }, L.hot));
-  media.appendChild(el("span", { class: "ttk-badge-rating" }, "★ " + meta.rating));
-  var cartBtn = el("button", { class: "ttk-cart-btn", type: "button", "aria-label": L.addToCart }, "🛒");
-  cartBtn.addEventListener("click", function (e) {
-    e.stopPropagation();
-    addToCart(catIdx, itemIdx, 1);
-    toast(L.added);
-    updateCartBadge();
-  });
-  media.appendChild(cartBtn);
-  var body = el("div", { class: "ttk-body" });
-  body.appendChild(el("div", { class: "ttk-price" }, shown.price));
-  var soldTxt = currentLang === "zh" ? (L.sold + " " + meta.sold + " 件") : (meta.sold + " " + L.sold);
-  body.appendChild(el("div", { class: "ttk-sold" }, soldTxt));
-  body.appendChild(el("div", { class: "ttk-name" }, shown.name));
-  card.appendChild(media);
-  card.appendChild(body);
-  card.addEventListener("click", function () { showProduct(catIdx, itemIdx); });
-  return card;
-}
-
 function buildCategory(idx, t) {
   var c = container();
   var data = getCatsData();
@@ -678,7 +625,7 @@ function buildCategory(idx, t) {
   c.appendChild(sectionHead({ title: catName }, null));
 
   var overrides = loadOverrides();
-  var list = el("div", { class: "wholesale-cat-products" + (isAdmin ? "" : " ttk-grid") });
+  var list = el("div", { class: "wholesale-cat-products" });
   (cat.items || []).forEach(function (it, itemIdx) {
     var key = data.lang + ":" + idx + ":" + itemIdx;
     var ov = overrides[key] || {};
@@ -686,7 +633,8 @@ function buildCategory(idx, t) {
       list.appendChild(buildAdminRow(key, it, ov, cat));
       return;
     }
-    list.appendChild(buildTtkCard(idx, itemIdx, it, ov, cat));
+    var shown = productShown(it, ov);
+    list.appendChild(buildProductListCard(shown, cat, idx, itemIdx));
   });
   c.appendChild(list);
   return section("cat", "wholesale", c);
@@ -793,7 +741,9 @@ function productLabels() {
       recvAddr: "收货地址",
       recvNote: "备注（选填）",
       submitOrder: "提交订单",
-      orderSent: "订单已提交，请选择支付方式完成支付。",
+      copyDropship: "复制代发信息",
+      copied: "已复制，可粘贴给代发平台下单",
+      orderSent: "订单已生成，请完成支付，我们会尽快与您联系。",
       fillRequired: "请填写收货人、电话和地址。",
       continueShopping: "去逛逛",
       remove: "移除",
@@ -805,20 +755,14 @@ function productLabels() {
       payTitle: "支付方式",
       payWechat: "微信支付",
       payAlipay: "支付宝",
-      payRecommended: "推荐",
-      payWechatDesc: "微信安全支付",
-      payAlipayDesc: "支付宝支付",
-      payBank: "银行卡转账",
+      payBank: "银行卡",
       payWire: "跨境电汇",
       payPaypal: "PayPal",
       payCard: "信用卡/借记卡",
-      payHint: "请选择支付方式并完成支付，我们会尽快为您发货。",
-      payAfterSubmit: "订单已提交，请选择下方支付方式完成支付。",
-      dropshipNote: "本店支持 1688 一件代发：下单后店主将通过逸淘在 1688 找货，由 1688 商家直接发货。",
+      payHint: "支付完成后，请扫码或转账，我们会尽快为您发货。",
+      payAfterSubmit: "请扫描下方二维码支付（微信支付 / 支付宝），支付后我们会按地址尽快发货。",
       skuSelect: "请选择规格",
       viewProduct: "查看商品详情",
-      hot: "热卖",
-      sold: "已售",
       attrOrigin: { "产地": "产地", "品牌": "品牌", "材质": "材质", "货号": "货号" }
     };
   }
@@ -845,7 +789,9 @@ function productLabels() {
     recvAddr: "Shipping address",
     recvNote: "Note (optional)",
     submitOrder: "Place Order",
-    orderSent: "Order submitted. Please choose a payment method below.",
+    copyDropship: "Copy Dropship Info",
+    copied: "Copied. Paste it to your dropship platform to fulfill.",
+    orderSent: "Order created. Please complete payment to finish your order.",
     fillRequired: "Please fill in name, phone and address.",
     continueShopping: "Continue shopping",
     remove: "Remove",
@@ -858,18 +804,12 @@ function productLabels() {
   payTitle: "Payment",
   payWechat: "WeChat Pay",
   payAlipay: "Alipay",
-  payRecommended: "Recommended",
-  payWechatDesc: "Secure WeChat Pay",
-  payAlipayDesc: "Alipay",
   payBank: "Bank Transfer",
   payWire: "International Wire Transfer",
   payPaypal: "PayPal",
   payCard: "Credit / Debit Card",
-  payHint: "Please choose a payment method and complete payment. We will ship shortly after.",
-  payAfterSubmit: "Order submitted. Please choose a payment method below.",
-  dropshipNote: "This shop supports 1688 dropshipping: after you order, the owner sources the item on 1688 via Yitao and the 1688 supplier ships directly.",
-  hot: "Hot",
-  sold: "sold",
+  payHint: "Pay via the methods below. We will ship after your payment is confirmed.",
+  payAfterSubmit: "Please complete payment using one of the methods below.",
   attrOrigin: { "产地": "Origin", "品牌": "Brand", "材质": "Material", "货号": "Item No." }
   };
 }
@@ -1059,54 +999,59 @@ function buildGalleryWithThumbs(it, cat) {
 
 function buildPayMethods(L) {
   var pay = SITE_CONFIG.payment || {};
-  var zh = currentLang === "zh";
-  var methods = [];
-  if (pay.wechatQr) methods.push({ key: "wechat", label: L.payWechat, desc: L.payWechatDesc, qr: pay.wechatQr, logo: zh ? "微" : "W", recommended: true });
-  if (pay.alipayQr) methods.push({ key: "alipay", label: L.payAlipay, desc: L.payAlipayDesc, qr: pay.alipayQr, logo: zh ? "支" : "A" });
-  if (!methods.length) return null;
-
+  var has = false;
   var box = el("div", { class: "pay-methods" });
-  box.appendChild(el("div", { class: "pay-methods-title" }, L.payTitle));
-
-  var list = el("div", { class: "pay-method-list" });
-  var qrBox = el("div", { class: "pay-method-qr" });
-
-  function renderQr(m) {
-    qrBox.innerHTML = "";
-    if (m.qr) {
-      qrBox.appendChild(el("div", { class: "pay-method-label" }, m.label));
-      qrBox.appendChild(el("img", { class: "pay-qr", src: m.qr, alt: m.label }));
-    }
+  box.appendChild(el("div", { class: "product-modal-block-label" }, L.payTitle));
+  if (pay.wechatQr) {
+    has = true;
+    var w = el("div", { class: "pay-method-item" });
+    w.appendChild(el("div", { class: "pay-method-label" }, L.payWechat));
+    w.appendChild(el("img", { class: "pay-qr", src: pay.wechatQr, alt: L.payWechat }));
+    box.appendChild(w);
   }
-
-  methods.forEach(function (m) {
-    var card = el("div", { class: "pay-method-card" + (m.key === "wechat" ? " active" : "") });
-    card.setAttribute("role", "radio");
-    card.setAttribute("aria-checked", m.key === "wechat" ? "true" : "false");
-    card.appendChild(el("span", { class: "pay-method-logo pay-logo-" + m.key }, m.logo));
-    var info = el("div", { class: "pay-method-info" });
-    var name = el("div", { class: "pay-method-name" }, m.label);
-    if (m.recommended) name.appendChild(el("span", { class: "pay-method-badge" }, L.payRecommended));
-    info.appendChild(name);
-    if (m.desc) info.appendChild(el("div", { class: "pay-method-desc" }, m.desc));
-    card.appendChild(info);
-    card.appendChild(el("span", { class: "pay-method-radio" }));
-    card.addEventListener("click", function () {
-      var all = list.querySelectorAll(".pay-method-card");
-      for (var i = 0; i < all.length; i++) {
-        all[i].classList.remove("active");
-        all[i].setAttribute("aria-checked", "false");
-      }
-      card.classList.add("active");
-      card.setAttribute("aria-checked", "true");
-      renderQr(m);
-    });
-    list.appendChild(card);
-  });
-  box.appendChild(list);
-  box.appendChild(qrBox);
-  renderQr(methods[0]);
-
+  if (pay.alipayQr) {
+    has = true;
+    var a = el("div", { class: "pay-method-item" });
+    a.appendChild(el("div", { class: "pay-method-label" }, L.payAlipay));
+    a.appendChild(el("img", { class: "pay-qr", src: pay.alipayQr, alt: L.payAlipay }));
+    box.appendChild(a);
+  }
+  if (pay.alipay) {
+    has = true;
+    var ar = el("div", { class: "pay-method-item" });
+    ar.appendChild(el("div", { class: "pay-method-label" }, L.payAlipay));
+    ar.appendChild(el("div", { class: "pay-method-text" }, pay.alipay + (pay.alipayName ? "（" + pay.alipayName + "）" : "")));
+    box.appendChild(ar);
+  }
+  if (pay.cardNote) {
+    has = true;
+    var cd = el("div", { class: "pay-method-item" });
+    cd.appendChild(el("div", { class: "pay-method-label" }, L.payCard));
+    cd.appendChild(el("div", { class: "pay-method-note" }, pay.cardNote));
+    box.appendChild(cd);
+  }
+  if (pay.paypalNote) {
+    has = true;
+    var pp = el("div", { class: "pay-method-item" });
+    pp.appendChild(el("div", { class: "pay-method-label" }, L.payPaypal));
+    pp.appendChild(el("div", { class: "pay-method-note" }, pay.paypalNote));
+    if (pay.paypalLink) {
+      pp.appendChild(el("a", { class: "btn btn-primary", href: pay.paypalLink, target: "_blank", rel: "noopener" }, "Pay with PayPal"));
+    }
+    box.appendChild(pp);
+  }
+  if (pay.bankCard) {
+    has = true;
+    var br = el("div", { class: "pay-method-item" });
+    var bv = pay.bankCard;
+    if (pay.bankName) bv = pay.bankName + " · " + bv;
+    if (pay.bankHolder) bv += "（" + pay.bankHolder + "）";
+    br.appendChild(el("div", { class: "pay-method-label" }, (pay.wireNote && L.payWire) ? L.payWire : L.payBank));
+    br.appendChild(el("div", { class: "pay-method-text" }, bv));
+    if (pay.wireNote) br.appendChild(el("div", { class: "pay-method-note" }, "SWIFT/BIC: " + pay.wireNote));
+    box.appendChild(br);
+  }
+  if (!has) return null;
   return box;
 }
 
@@ -1277,18 +1222,43 @@ function buildCartPage() {
   form.appendChild(addrIn);
   form.appendChild(noteIn);
 
+  function orderText() {
+    var lines = [];
+    lines.push(zh ? "【爱商汇订单】" : "[AiShangHui Order]");
+    cart.forEach(function (it) {
+      var cat = data.cats[it.catIdx];
+      var item = cat && cat.items && cat.items[it.itemIdx];
+      if (!item) return;
+      var key = data.lang + ":" + it.catIdx + ":" + it.itemIdx;
+      var shown = productShown(item, overrides[key] || {});
+      var p = parsePrice(shown.price);
+      var rate = tierRate(it.qty, shown.tiers);
+      var unit = Math.round(p.num * rate * 100) / 100;
+      var line = Math.round(unit * it.qty * 100) / 100;
+      lines.push((shown.sku || shown.name) + " × " + it.qty + " = " + p.cur + line);
+    });
+    lines.push("");
+    lines.push((zh ? "收货人：" : "Name: ") + nameIn.value.trim());
+    lines.push((zh ? "电话：" : "Phone: ") + phoneIn.value.trim());
+    lines.push((zh ? "地址：" : "Address: ") + addrIn.value.trim());
+    if (noteIn.value.trim()) lines.push((zh ? "备注：" : "Note: ") + noteIn.value.trim());
+    return lines.join("\n");
+  }
+
   var status = el("div", { class: "form-status" });
   var submit = el("button", { class: "btn btn-primary", type: "submit" }, L.submitOrder);
+  var copyBtn = el("button", { class: "btn btn-ghost", type: "button" }, L.copyDropship);
   form.appendChild(submit);
+  form.appendChild(copyBtn);
   form.appendChild(status);
 
-  var payWrap = el("div", { class: "pay-wrap" });
-  var payMethods = buildPayMethods(L);
-  if (payMethods) {
-    payWrap.appendChild(el("div", { class: "pay-methods-hint" }, L.payHint));
-    payWrap.appendChild(payMethods);
-    if (L.dropshipNote) payWrap.appendChild(el("div", { class: "pay-dropship-note" }, L.dropshipNote));
-  }
+  copyBtn.addEventListener("click", function () {
+    var text = orderText();
+    function fallback() { window.prompt(L.copyDropship, text); toast(L.copied); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(L.copied); }, fallback);
+    } else { fallback(); }
+  });
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -1297,16 +1267,20 @@ function buildCartPage() {
       status.classList.add("show");
       return;
     }
-    payWrap.classList.add("show");
+    var payMethods = document.querySelector(".cart-page .pay-methods");
+    if (payMethods) payMethods.scrollIntoView({ behavior: "smooth", block: "center" });
     status.textContent = L.payAfterSubmit || L.orderSent;
     status.classList.add("show");
-    setTimeout(function () {
-      if (payWrap.classList.contains("show")) payWrap.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 60);
   });
 
   c.appendChild(form);
-  c.appendChild(payWrap);
+
+  var payMethods = buildPayMethods(L);
+  if (payMethods) {
+    var payHint = el("div", { class: "pay-methods-hint" }, L.payHint);
+    c.appendChild(payHint);
+    c.appendChild(payMethods);
+  }
 
   return section("cart", "cart-page", c);
 }
@@ -1360,11 +1334,11 @@ function buildContact(t) {
   var pay = SITE_CONFIG.payment || {};
   var zh = currentLang === "zh";
   var payRows = [];
-  if (pay.wechatQr) payRows.push({ icon: "💬", label: (zh ? "微信收款码" : "WeChat Pay QR"), qr: pay.wechatQr });
-  if (pay.alipayQr) payRows.push({ icon: "💚", label: (zh ? "支付宝收款码" : "Alipay QR"), qr: pay.alipayQr });
+  if (pay.wechatQr) payRows.push({ icon: "💬", label: (zh ? "微信支付" : "WeChat Pay"), qr: pay.wechatQr });
+  if (pay.alipayQr) payRows.push({ icon: "💚", label: (zh ? "支付宝" : "Alipay"), qr: pay.alipayQr });
   if (pay.alipay) payRows.push({ icon: "💚", label: t.contact.payAlipay, value: pay.alipay + (pay.alipayName ? "（" + pay.alipayName + "）" : "") });
-  if (pay.paypalNote) payRows.push({ icon: "💳", label: "PayPal", value: pay.paypalNote });
   if (pay.cardNote) payRows.push({ icon: "💳", label: "Credit / Debit Card", value: pay.cardNote });
+  if (pay.paypalNote) payRows.push({ icon: "💳", label: "PayPal", value: pay.paypalNote });
   if (pay.bankCard) {
     var bankVal = pay.bankCard;
     if (pay.bankName) bankVal = pay.bankName + " · " + bankVal;
